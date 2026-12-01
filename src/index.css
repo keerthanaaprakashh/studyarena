@@ -1,1 +1,42 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap');
 @import "tailwindcss";
+
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
+}
+
+/* Light theme */
+:root {
+  color-scheme: light;
+  --color-slate-950: #eef4fb;
+  --color-slate-900: #ffffff;
+  --color-slate-800: #e7f0fb;
+  --color-slate-700: #d5e5f8;
+  --color-slate-400: #566b88;
+  --color-slate-300: #40546f;
+  --color-white: #1d2e47;
+  --color-violet-600: #b7d5f6;
+  --color-violet-500: #9dc4f0;
+  --color-amber-400: #8a5a00;
+  --color-green-400: #146c37;
+  --color-red-400: #b3362b;
+  --chart: #7fb0e8;
+}
+
+/* Dark theme */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-slate-950: #0f1724;
+  --color-slate-900: #172233;
+  --color-slate-800: #202f46;
+  --color-slate-700: #2b3f5c;
+  --color-slate-400: #95abc8;
+  --color-slate-300: #bacbe2;
+  --color-white: #eaf2fc;
+  --color-violet-600: #34649a;
+  --color-violet-500: #4177b3;
+  --color-amber-400: #f5cd7a;
+  --color-green-400: #86d9a5;
+  --color-red-400: #f29b93;
+  --chart: #8bbcf0;
+}
