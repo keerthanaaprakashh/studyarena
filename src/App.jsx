@@ -3,6 +3,7 @@ import { supabase } from './lib/supabase'
 import Auth from './components/Auth'
 import Timer from './components/Timer'
 import Leaderboard from './components/Leaderboard'
+import Friends from './components/Friends'
 
 function App() {
   const [session, setSession] = useState(null)
@@ -41,6 +42,7 @@ function App() {
           </div>
           <Timer />
           <Leaderboard />
+          <Friends />
         </div>
       )}
     </div>

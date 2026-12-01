@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 
+const TABS = {
+  Everyone: 'get_leaderboard',
+  Friends: 'get_friends_leaderboard',
+}
+
 function Leaderboard() {
+  const [tab, setTab] = useState('Everyone')
   const [rows, setRows] = useState([])
   const [message, setMessage] = useState('Loading...')
   const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
-    supabase.rpc('get_leaderboard').then(({ data, error }) => {
+    let ignore = false
+
+    supabase.rpc(TABS[tab]).then(({ data, error }) => {
+      if (ignore) return
       if (error) {
         setMessage(error.message)
         return
@@ -15,7 +24,18 @@ function Leaderboard() {
       setRows(data)
       setMessage('')
     })
-  }, [refresh])
+
+    return () => {
+      ignore = true
+    }
+  }, [tab, refresh])
+
+  function changeTab(name) {
+    if (name === tab) return
+    setRows([])
+    setMessage('Loading...')
+    setTab(name)
+  }
 
   return (
     <div className="mt-8">
@@ -27,6 +47,20 @@ function Leaderboard() {
         >
           Refresh
         </button>
+      </div>
+
+      <div className="flex gap-2 mb-3">
+        {Object.keys(TABS).map((name) => (
+          <button
+            key={name}
+            onClick={() => changeTab(name)}
+            className={`px-4 py-1 rounded-full text-sm cursor-pointer ${
+              tab === name ? 'bg-violet-600' : 'bg-slate-800 text-slate-300'
+            }`}
+          >
+            {name}
+          </button>
+        ))}
       </div>
 
       {message && <p className="text-amber-400">{message}</p>}
