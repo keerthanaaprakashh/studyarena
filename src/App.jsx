@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import Auth from './components/Auth'
 import Timer from './components/Timer'
+import StudyRooms from './components/StudyRooms'
 import Leaderboard from './components/Leaderboard'
 import Friends from './components/Friends'
 
@@ -18,6 +19,8 @@ function App() {
     return () => data.subscription.unsubscribe()
   }, [])
 
+  const username = session?.user.user_metadata.username || 'student'
+
   return (
     <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
       {loading ? (
@@ -29,9 +32,7 @@ function App() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold">📚 StudyArena</h1>
-              <p className="text-slate-400">
-                Hi, {session.user.user_metadata.username || 'student'}!
-              </p>
+              <p className="text-slate-400">Hi, {username}!</p>
             </div>
             <button
               onClick={() => supabase.auth.signOut()}
@@ -41,6 +42,7 @@ function App() {
             </button>
           </div>
           <Timer />
+          <StudyRooms userId={session.user.id} username={username} />
           <Leaderboard />
           <Friends />
         </div>
