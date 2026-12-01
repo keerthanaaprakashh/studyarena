@@ -3,10 +3,11 @@ import { supabase } from './lib/supabase'
 import Auth from './components/Auth'
 import Timer from './components/Timer'
 import StudyRooms from './components/StudyRooms'
+import Classrooms from './components/Classrooms'
 import Leaderboard from './components/Leaderboard'
 import Friends from './components/Friends'
 
-const TABS = ['Focus', 'Rooms', 'Friends']
+const TABS = ['Focus', 'Classrooms', 'Rooms', 'Friends']
 
 const CARD = 'bg-slate-900 border border-slate-700 rounded-2xl px-6 pb-6'
 
@@ -78,7 +79,7 @@ function App() {
             </div>
           </div>
 
-          <nav className="flex gap-6 mt-4">
+          <nav className="flex gap-6 mt-4 overflow-x-auto">
             {TABS.map((name) => (
               <button
                 key={name}
@@ -101,6 +102,12 @@ function App() {
         <div className={tab === 'Focus' ? 'max-w-xl mx-auto' : 'hidden'}>
           <div className={CARD}>
             <Timer />
+          </div>
+        </div>
+
+        <div className={tab === 'Classrooms' ? 'max-w-3xl mx-auto' : 'hidden'}>
+          <div className={CARD}>
+            <Classrooms userId={session.user.id} />
           </div>
         </div>
 
