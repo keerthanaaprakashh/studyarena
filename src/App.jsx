@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import Auth from './components/Auth'
 import Timer from './components/Timer'
+import Leaderboard from './components/Leaderboard'
 
 function App() {
   const [session, setSession] = useState(null)
@@ -39,6 +40,7 @@ function App() {
             </button>
           </div>
           <Timer />
+          <Leaderboard />
         </div>
       )}
     </div>
