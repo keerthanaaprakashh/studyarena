@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import ClassroomChat from './ClassroomChat'
 
 const BUCKET = 'classroom-files'
 const MAX_SIZE = 10 * 1024 * 1024
 
-function Classroom({ room, userId, onBack }) {
+function ClassroomView({ room, userId, onBack }) {
+  const [view, setView] = useState('Posts')
   const [posts, setPosts] = useState([])
   const [body, setBody] = useState('')
   const [file, setFile] = useState(null)
@@ -26,6 +28,11 @@ function Classroom({ room, userId, onBack }) {
         setPosts(data)
       })
   }, [room.id, refresh])
+
+  function changeView(name) {
+    setView(name)
+    if (name === 'Posts') setRefresh((count) => count + 1)
+  }
 
   async function addPost(event) {
     event.preventDefault()
@@ -134,64 +141,84 @@ function Classroom({ room, userId, onBack }) {
         Join code: <span className="font-mono font-bold">{room.join_code}</span>
       </p>
 
-      <form onSubmit={addPost} className="mt-4 space-y-2">
-        <textarea
-          placeholder="Share a study tip..."
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          maxLength={2000}
-          rows={3}
-          className="w-full px-4 py-2 rounded-lg bg-slate-800 outline-none focus:ring-2 focus:ring-violet-500"
-        />
-        <input
-          type="file"
-          onChange={(e) => setFile(e.target.files[0] || null)}
-          className="block w-full text-sm text-slate-400"
-        />
-        <button
-          type="submit"
-          disabled={busy}
-          className="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 cursor-pointer disabled:opacity-50"
-        >
-          {busy ? 'Posting...' : 'Post'}
-        </button>
-      </form>
+      <div className="flex gap-2 mt-4">
+        {['Posts', 'Chat'].map((name) => (
+          <button
+            key={name}
+            onClick={() => changeView(name)}
+            className={`px-5 py-1 rounded-full text-sm cursor-pointer ${
+              view === name ? 'bg-violet-600' : 'bg-slate-800 text-slate-300'
+            }`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
 
-      {message && <p className="mt-2 text-amber-400">{message}</p>}
+      {view === 'Chat' && <ClassroomChat roomId={room.id} userId={userId} />}
 
-      <ul className="mt-6 space-y-3">
-        {posts.map((post) => (
-          <li key={post.id} className="bg-slate-800 rounded-xl p-4">
-            <div className="flex justify-between text-sm text-slate-400">
-              <span>
-                {post.author} ·{' '}
-                {new Date(post.created_at).toLocaleDateString('en-IN')}
-              </span>
-              {post.user_id === userId && (
+      <div className={view === 'Posts' ? '' : 'hidden'}>
+        <form onSubmit={addPost} className="mt-4 space-y-2">
+          <textarea
+            placeholder="Share a study tip..."
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            maxLength={2000}
+            rows={3}
+            className="w-full px-4 py-2 rounded-lg bg-slate-800 outline-none focus:ring-2 focus:ring-violet-500"
+          />
+          <input
+            type="file"
+            onChange={(e) => setFile(e.target.files[0] || null)}
+            className="block w-full text-sm text-slate-400"
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 cursor-pointer disabled:opacity-50"
+          >
+            {busy ? 'Posting...' : 'Post'}
+          </button>
+        </form>
+
+        {message && <p className="mt-2 text-amber-400">{message}</p>}
+
+        <ul className="mt-6 space-y-3">
+          {posts.map((post) => (
+            <li key={post.id} className="bg-slate-800 rounded-xl p-4">
+              <div className="flex justify-between text-sm text-slate-400">
+                <span>
+                  {post.author} ·{' '}
+                  {new Date(post.created_at).toLocaleDateString('en-IN')}
+                </span>
+                {post.user_id === userId && (
+                  <button
+                    onClick={() => deletePost(post)}
+                    className="text-red-400 cursor-pointer"
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+              {post.body && (
+                <p className="mt-2 whitespace-pre-wrap break-words">
+                  {post.body}
+                </p>
+              )}
+              {post.file_path && (
                 <button
-                  onClick={() => deletePost(post)}
-                  className="text-red-400 cursor-pointer"
+                  onClick={() => downloadFile(post)}
+                  className="mt-2 underline break-all text-left cursor-pointer"
                 >
-                  Delete
+                  Download {post.file_name}
                 </button>
               )}
-            </div>
-            {post.body && (
-              <p className="mt-2 whitespace-pre-wrap break-words">{post.body}</p>
-            )}
-            {post.file_path && (
-              <button
-                onClick={() => downloadFile(post)}
-                className="mt-2 underline break-all text-left cursor-pointer"
-              >
-                Download {post.file_name}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   )
 }
 
-export default Classroom
+export default ClassroomView
