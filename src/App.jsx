@@ -6,8 +6,9 @@ import StudyRooms from './components/StudyRooms'
 import Classrooms from './components/Classrooms'
 import Leaderboard from './components/Leaderboard'
 import Friends from './components/Friends'
+import Settings, { Avatar } from './components/Settings'
 
-const TABS = ['Focus', 'Classrooms', 'Rooms', 'Friends']
+const TABS = ['Focus', 'Classrooms', 'Rooms', 'Friends', 'Settings']
 
 const CARD = 'bg-slate-900 border border-slate-700 rounded-2xl px-6 pb-6'
 
@@ -64,9 +65,14 @@ function App() {
       <header className="bg-slate-900 border-b border-slate-700">
         <div className="max-w-5xl mx-auto px-4 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-xl font-bold">StudyArena</h1>
-              <p className="text-sm text-slate-400">Signed in as {username}</p>
+            <div className="flex items-center gap-3">
+              <Avatar user={session.user} />
+              <div>
+                <h1 className="text-xl font-bold">StudyArena</h1>
+                <p className="text-sm text-slate-400">
+                  Signed in as {username}
+                </p>
+              </div>
             </div>
             <div className="flex gap-2">
               {themeButton}
@@ -127,6 +133,12 @@ function App() {
           </div>
           <div className={CARD}>
             <Friends />
+          </div>
+        </div>
+
+        <div className={tab === 'Settings' ? 'max-w-xl mx-auto' : 'hidden'}>
+          <div className={`${CARD} pt-0`}>
+            <Settings user={session.user} theme={theme} setTheme={setTheme} />
           </div>
         </div>
       </main>
