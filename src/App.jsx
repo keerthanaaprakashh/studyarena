@@ -80,3 +80,108 @@ function App() {
             <h1 className="text-xl font-bold">StudyArena</h1>
 
             <div className="relative" ref={menuRef}>
+              <button
+                onClick={() => setMenuOpen(!menuOpen)}
+                aria-label="Account menu"
+                className="flex items-center gap-2 rounded-full p-1 hover:bg-slate-800 cursor-pointer"
+              >
+                <span className="hidden sm:block pl-2 text-sm">{username}</span>
+                <Avatar user={session.user} />
+              </button>
+
+              {menuOpen && (
+                <div className="absolute right-0 mt-2 w-52 z-10 bg-slate-900 border border-slate-700 rounded-xl shadow-lg py-1">
+                  <p className="px-4 py-2 text-sm text-slate-400 truncate">
+                    {session.user.email}
+                  </p>
+                  <button
+                    onClick={() => {
+                      setTab('Settings')
+                      setMenuOpen(false)
+                    }}
+                    className={MENU_ITEM}
+                  >
+                    Settings
+                  </button>
+                  <button
+                    onClick={() => {
+                      setTheme(nextTheme)
+                      setMenuOpen(false)
+                    }}
+                    className={MENU_ITEM}
+                  >
+                    {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                  </button>
+                  <button
+                    onClick={() => supabase.auth.signOut()}
+                    className={`${MENU_ITEM} text-red-400`}
+                  >
+                    Log out
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <nav className="flex gap-6 mt-4 overflow-x-auto">
+            {TABS.map((name) => (
+              <button
+                key={name}
+                onClick={() => setTab(name)}
+                className={`pb-3 border-b-2 cursor-pointer ${
+                  tab === name
+                    ? 'border-violet-500 font-bold'
+                    : 'border-transparent text-slate-400'
+                }`}
+              >
+                {name}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      {/* Tabs are hidden, not removed, so the timer and rooms keep running */}
+      <main className="max-w-5xl mx-auto p-4">
+        <div className={tab === 'Focus' ? 'max-w-xl mx-auto' : 'hidden'}>
+          <div className={CARD}>
+            <Timer />
+          </div>
+        </div>
+
+        <div className={tab === 'Classrooms' ? 'max-w-3xl mx-auto' : 'hidden'}>
+          <div className={CARD}>
+            <Classrooms userId={session.user.id} />
+          </div>
+        </div>
+
+        <div className={tab === 'Rooms' ? 'max-w-xl mx-auto' : 'hidden'}>
+          <div className={CARD}>
+            <StudyRooms userId={session.user.id} username={username} />
+          </div>
+        </div>
+
+        <div
+          className={
+            tab === 'Friends' ? 'grid gap-4 md:grid-cols-2 items-start' : 'hidden'
+          }
+        >
+          <div className={CARD}>
+            <Leaderboard />
+          </div>
+          <div className={CARD}>
+            <Friends />
+          </div>
+        </div>
+
+        <div className={tab === 'Settings' ? 'max-w-xl mx-auto' : 'hidden'}>
+          <div className={`${CARD} pt-0`}>
+            <Settings user={session.user} theme={theme} setTheme={setTheme} />
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+export default App
