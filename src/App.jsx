@@ -83,16 +83,15 @@ function App() {
               <button
                 onClick={() => setMenuOpen(!menuOpen)}
                 aria-label="Account menu"
-                className="flex items-center gap-2 rounded-full p-1 hover:bg-slate-800 cursor-pointer"
+                className="rounded-full cursor-pointer hover:opacity-80"
               >
-                <span className="hidden sm:block pl-2 text-sm">{username}</span>
                 <Avatar user={session.user} />
               </button>
 
               {menuOpen && (
                 <div className="absolute right-0 mt-2 w-52 z-10 bg-slate-900 border border-slate-700 rounded-xl shadow-lg py-1">
                   <p className="px-4 py-2 text-sm text-slate-400 truncate">
-                    {session.user.email}
+                    {username}
                   </p>
                   <button
                     onClick={() => {
