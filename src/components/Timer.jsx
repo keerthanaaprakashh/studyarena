@@ -9,6 +9,13 @@ const DEFAULTS = { focus: 25, break: 5 }
 const LIMITS = { focus: 180, break: 60 }
 const DEFAULT_CAT = { name: 'Mochi', color: '#f4a259', accessory: 'None' }
 
+const TAB_OPTIONS = ['Classrooms', 'Rooms', 'Friends', 'Settings']
+const DEFAULT_RULES = {
+  leaveEnabled: true,
+  grace: 10,
+  allowedTabs: ['Classrooms', 'Rooms', 'Settings'],
+}
+
 const CRANKY_LINES = [
   'MROWW!!',
   'I was SLEEPING.',
@@ -50,6 +57,27 @@ function getSavedCat() {
   }
 }
 
+function getSavedRules() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('focusRules') || 'null')
+    if (!saved) return DEFAULT_RULES
+
+    const grace = Number(saved.grace)
+
+    return {
+      leaveEnabled: saved.leaveEnabled !== false,
+      grace: Number.isFinite(grace)
+        ? Math.min(300, Math.max(0, Math.round(grace)))
+        : DEFAULT_RULES.grace,
+      allowedTabs: Array.isArray(saved.allowedTabs)
+        ? saved.allowedTabs.filter((name) => TAB_OPTIONS.includes(name))
+        : DEFAULT_RULES.allowedTabs,
+    }
+  } catch {
+    return DEFAULT_RULES
+  }
+}
+
 async function fetchStats() {
   const { data, error } = await supabase
     .from('study_sessions')
@@ -69,7 +97,7 @@ async function addSession(minutes) {
   return fetchStats()
 }
 
-function Timer() {
+function Timer({ activeTab = 'Focus' }) {
   const [durations, setDurations] = useState(getSavedDurations)
   const [draft, setDraft] = useState(durations)
   const [mode, setMode] = useState('focus')
@@ -78,12 +106,14 @@ function Timer() {
   const [stats, setStats] = useState(() => calculateStats([]))
   const [message, setMessage] = useState('')
   const [cat, setCat] = useState(getSavedCat)
+  const [rules, setRules] = useState(getSavedRules)
   const [muted, setMuted] = useState(
     () => localStorage.getItem('catMuted') === '1',
   )
   const [flash, setFlash] = useState(null)
 
   const isRunning = endTime !== null
+  const isFocusing = isRunning && mode === 'focus'
   const catName = cat.name.trim() || DEFAULT_CAT.name
 
   useEffect(() => {
@@ -132,19 +162,61 @@ function Timer() {
     return () => clearInterval(id)
   }, [endTime, mode, durations])
 
-  function wakeCat() {
+  function wakeCat(reason) {
     const line = CRANKY_LINES[Math.floor(Math.random() * CRANKY_LINES.length)]
     setEndTime(null)
     setSecondsLeft(durations.focus * 60)
     setFlash({ mood: 'cranky', text: line })
-    setMessage(`${catName} woke up cranky. No session saved.`)
+    setMessage(`${catName} woke up cranky${reason}. No session saved.`)
     if (!muted) playMeow()
   }
+
+  // Wake the cat if you open an in-app tab that is not allowed
+  useEffect(() => {
+    if (!isFocusing) return
+    if (activeTab === 'Focus' || rules.allowedTabs.includes(activeTab)) return
+
+    wakeCat(` because you opened ${activeTab}`)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab])
+
+  // Wake the cat if you leave this page for longer than the grace period
+  useEffect(() => {
+    if (!isFocusing || !rules.leaveEnabled) return
+
+    let timer = null
+
+    function check() {
+      const away = document.hidden || !document.hasFocus()
+
+      if (away && timer === null) {
+        timer = setTimeout(() => {
+          timer = null
+          wakeCat(' because you left the page')
+        }, rules.grace * 1000)
+      } else if (!away && timer !== null) {
+        clearTimeout(timer)
+        timer = null
+      }
+    }
+
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('blur', check)
+    window.addEventListener('focus', check)
+
+    return () => {
+      document.removeEventListener('visibilitychange', check)
+      window.removeEventListener('blur', check)
+      window.removeEventListener('focus', check)
+      if (timer !== null) clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocusing, rules.leaveEnabled, rules.grace])
 
   function toggleTimer() {
     if (isRunning) {
       if (mode === 'focus') {
-        wakeCat()
+        wakeCat(' because you gave up')
         return
       }
       setSecondsLeft(Math.max(0, Math.ceil((endTime - Date.now()) / 1000)))
@@ -157,7 +229,7 @@ function Timer() {
   }
 
   function changeMode(newMode) {
-    if (isRunning && mode === 'focus') wakeCat()
+    if (isFocusing) wakeCat(' because you gave up')
 
     setEndTime(null)
     setMode(newMode)
@@ -184,6 +256,19 @@ function Timer() {
     localStorage.setItem('cat', JSON.stringify(next))
   }
 
+  function updateRules(patch) {
+    const next = { ...rules, ...patch }
+    setRules(next)
+    localStorage.setItem('focusRules', JSON.stringify(next))
+  }
+
+  function toggleAllowedTab(name) {
+    const allowed = rules.allowedTabs.includes(name)
+      ? rules.allowedTabs.filter((tab) => tab !== name)
+      : [...rules.allowedTabs, name]
+    updateRules({ allowedTabs: allowed })
+  }
+
   function toggleMuted() {
     const next = !muted
     setMuted(next)
@@ -193,12 +278,12 @@ function Timer() {
   const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
   const seconds = String(secondsLeft % 60).padStart(2, '0')
 
-  const baseMood = isRunning && mode === 'focus' ? 'sleeping' : 'idle'
+  const baseMood = isFocusing ? 'sleeping' : 'idle'
   const mood = flash ? flash.mood : baseMood
 
   let status = ''
   if (!flash) {
-    if (isRunning && mode === 'focus') {
+    if (isFocusing) {
       status = `${catName} is fast asleep. Don't wake ${catName}.`
     } else if (isRunning) {
       status = 'Break time. Stretch your legs.'
@@ -218,11 +303,7 @@ function Timer() {
     { label: 'Today (min)', value: stats.week.at(-1).minutes },
   ]
 
-  const startLabel = isRunning
-    ? mode === 'focus'
-      ? 'Give up'
-      : 'Pause'
-    : 'Start'
+  const startLabel = isRunning ? (mode === 'focus' ? 'Give up' : 'Pause') : 'Start'
 
   return (
     <div className="text-center">
@@ -358,6 +439,66 @@ function Timer() {
             Mute meows
           </label>
         </div>
+      </details>
+
+      <details className="mt-3 text-left bg-slate-800 rounded-xl px-4 py-3">
+        <summary className="cursor-pointer font-semibold">Focus rules</summary>
+
+        <fieldset disabled={isFocusing} className="mt-4 space-y-4">
+          <label className="flex items-start gap-2 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={rules.leaveEnabled}
+              onChange={(e) => updateRules({ leaveEnabled: e.target.checked })}
+              className="mt-1"
+            />
+            Wake the cat if I leave this page (another browser tab, window or app)
+          </label>
+
+          <label className="block text-sm text-slate-400">
+            Grace period (seconds, 0 = strict)
+            <input
+              type="number"
+              min="0"
+              max="300"
+              value={rules.grace}
+              disabled={!rules.leaveEnabled}
+              onChange={(e) =>
+                updateRules({
+                  grace: Math.min(300, Math.max(0, Number(e.target.value) || 0)),
+                })
+              }
+              className="block w-28 mt-1 px-3 py-2 rounded-lg bg-slate-900 text-white text-base disabled:opacity-50"
+            />
+          </label>
+
+          <div>
+            <p className="text-sm text-slate-400 mb-2">
+              Allowed StudyArena tabs while focusing
+            </p>
+            <div className="flex flex-wrap gap-4">
+              {TAB_OPTIONS.map((name) => (
+                <label
+                  key={name}
+                  className="flex items-center gap-2 text-sm cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={rules.allowedTabs.includes(name)}
+                    onChange={() => toggleAllowedTab(name)}
+                  />
+                  {name}
+                </label>
+              ))}
+            </div>
+          </div>
+        </fieldset>
+
+        {isFocusing && (
+          <p className="mt-3 text-xs text-slate-400">
+            Rules can't be changed while {catName} is asleep.
+          </p>
+        )}
       </details>
 
       <div className="grid grid-cols-3 gap-2 mt-8">

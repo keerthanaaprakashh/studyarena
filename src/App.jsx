@@ -144,7 +144,7 @@ function App() {
       <main className="max-w-5xl mx-auto p-4">
         <div className={tab === 'Focus' ? 'max-w-xl mx-auto' : 'hidden'}>
           <div className={CARD}>
-            <Timer />
+            <Timer activeTab={tab} />
           </div>
         </div>
 
