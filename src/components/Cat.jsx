@@ -1,3 +1,6 @@
+import { useEffect } from 'react'
+import { applyPalette } from '../lib/palette'
+
 export const CAT_COLORS = [
   { name: 'Ginger', value: '#f4a259' },
   { name: 'Grey', value: '#b8c0cc' },
@@ -106,6 +109,10 @@ function Accessory({ type, ink }) {
 }
 
 function Cat({ mood, color, accessory, name, bubble }) {
+  useEffect(() => {
+    applyPalette(color)
+  }, [color])
+
   const ink = color === '#4a4a55' ? '#f1f1f6' : OUTLINE
   const animation =
     mood === 'cranky'
