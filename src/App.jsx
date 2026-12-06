@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './lib/supabase'
+import { usePrefs } from './lib/prefs'
+import { useOnline } from './lib/useOnline'
 import Auth from './components/Auth'
+import ResetPassword from './components/ResetPassword'
 import Timer from './components/Timer'
 import StudyRooms from './components/StudyRooms'
 import Classrooms from './components/Classrooms'
@@ -25,10 +28,15 @@ function getInitialTheme() {
 function App() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [recovering, setRecovering] = useState(false)
   const [theme, setTheme] = useState(getInitialTheme)
   const [tab, setTab] = useState('Focus')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [focusing, setFocusing] = useState(false)
   const menuRef = useRef(null)
+
+  const prefs = usePrefs()
+  const online = useOnline(session?.user.id)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -36,7 +44,9 @@ function App() {
   }, [theme])
 
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
+      if (event === 'SIGNED_OUT') setRecovering(false)
       setSession(newSession)
       setLoading(false)
     })
@@ -58,10 +68,16 @@ function App() {
   const username = session?.user.user_metadata.username || 'student'
   const nextTheme = theme === 'dark' ? 'light' : 'dark'
 
-  if (loading || !session) {
+  if (loading || !session || recovering) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center gap-4 p-4">
-        {loading ? <p>Loading...</p> : <Auth />}
+        {loading ? (
+          <p>Loading...</p>
+        ) : recovering && session ? (
+          <ResetPassword onDone={() => setRecovering(false)} />
+        ) : (
+          <Auth />
+        )}
         <button
           onClick={() => setTheme(nextTheme)}
           className="px-4 py-2 rounded-lg border border-slate-700 text-sm cursor-pointer"
@@ -144,7 +160,13 @@ function App() {
       <main className="max-w-5xl mx-auto p-4">
         <div className={tab === 'Focus' ? 'max-w-xl mx-auto' : 'hidden'}>
           <div className={CARD}>
-            <Timer activeTab={tab} />
+            <Timer
+              activeTab={tab}
+              cat={prefs.cat}
+              rules={prefs.rules}
+              muted={prefs.muted}
+              onFocusChange={setFocusing}
+            />
           </div>
         </div>
 
@@ -169,13 +191,19 @@ function App() {
             <Leaderboard />
           </div>
           <div className={CARD}>
-            <Friends />
+            <Friends userId={session.user.id} online={online} />
           </div>
         </div>
 
         <div className={tab === 'Settings' ? 'max-w-xl mx-auto' : 'hidden'}>
           <div className={`${CARD} pt-0`}>
-            <Settings user={session.user} theme={theme} setTheme={setTheme} />
+            <Settings
+              user={session.user}
+              theme={theme}
+              setTheme={setTheme}
+              prefs={prefs}
+              focusing={focusing}
+            />
           </div>
         </div>
       </main>

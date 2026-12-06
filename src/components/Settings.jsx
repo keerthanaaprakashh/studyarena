@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { TAB_OPTIONS } from '../lib/prefs'
+import { ACCESSORIES, CAT_COLORS } from './Cat'
 
 const TYPES = ['image/png', 'image/jpeg', 'image/webp']
 const MAX_SIZE = 2 * 1024 * 1024
@@ -39,7 +41,17 @@ export function Avatar({ user, size = 40 }) {
   )
 }
 
-function Settings({ user, theme, setTheme }) {
+function Settings({ user, theme, setTheme, prefs, focusing }) {
+  const {
+    cat,
+    updateCat,
+    rules,
+    updateRules,
+    toggleAllowedTab,
+    muted,
+    toggleMuted,
+  } = prefs
+
   const [name, setName] = useState(user.user_metadata.username || '')
   const [password, setPassword] = useState('')
   const [nameMsg, setNameMsg] = useState('')
@@ -163,6 +175,126 @@ function Settings({ user, theme, setTheme }) {
       </section>
 
       <section>
+        <h2 className="font-bold text-lg mb-3">Customise cat</h2>
+
+        <div className="space-y-4">
+          <label className="block text-sm text-slate-400">
+            Name
+            <input
+              value={cat.name}
+              onChange={(e) => updateCat({ name: e.target.value })}
+              maxLength={15}
+              className={`${INPUT} mt-1`}
+            />
+          </label>
+
+          <div>
+            <p className="text-sm text-slate-400 mb-2">Fur colour</p>
+            <div className="flex gap-3">
+              {CAT_COLORS.map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => updateCat({ color: option.value })}
+                  aria-label={option.name}
+                  title={option.name}
+                  style={{ background: option.value }}
+                  className={`w-9 h-9 rounded-full border-2 cursor-pointer ${
+                    cat.color === option.value
+                      ? 'border-violet-500 ring-2 ring-violet-500'
+                      : 'border-slate-700'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="text-sm text-slate-400 mb-2">Accessory</p>
+            <div className="flex flex-wrap gap-2">
+              {ACCESSORIES.map((option) => (
+                <button
+                  key={option}
+                  onClick={() => updateCat({ accessory: option })}
+                  className={`px-4 py-1 rounded-full text-sm cursor-pointer ${
+                    cat.accessory === option
+                      ? 'bg-violet-600'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <input type="checkbox" checked={muted} onChange={toggleMuted} />
+            Mute meows
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="font-bold text-lg mb-3">Focus rules</h2>
+
+        <fieldset disabled={focusing} className="space-y-4">
+          <label className="flex items-start gap-2 text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={rules.leaveEnabled}
+              onChange={(e) => updateRules({ leaveEnabled: e.target.checked })}
+              className="mt-1"
+            />
+            Wake the cat if I leave this page (another browser tab, window or app)
+          </label>
+
+          <label className="block text-sm text-slate-400">
+            Grace period (seconds, 0 = strict)
+            <input
+              type="number"
+              min="0"
+              max="300"
+              value={rules.grace}
+              disabled={!rules.leaveEnabled}
+              onChange={(e) =>
+                updateRules({
+                  grace: Math.min(300, Math.max(0, Number(e.target.value) || 0)),
+                })
+              }
+              className={`${INPUT} mt-1 w-28 disabled:opacity-50`}
+            />
+          </label>
+
+          <div>
+            <p className="text-sm text-slate-400 mb-2">
+              Allowed StudyArena tabs while focusing
+            </p>
+            <div className="flex flex-wrap gap-4">
+              {TAB_OPTIONS.map((tabName) => (
+                <label
+                  key={tabName}
+                  className="flex items-center gap-2 text-sm cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={rules.allowedTabs.includes(tabName)}
+                    onChange={() => toggleAllowedTab(tabName)}
+                  />
+                  {tabName}
+                </label>
+              ))}
+            </div>
+          </div>
+        </fieldset>
+
+        {focusing && (
+          <p className="mt-3 text-xs text-slate-400">
+            Rules can't be changed while {cat.name || 'your cat'} is asleep.
+          </p>
+        )}
+      </section>
+
+      <section>
         <h2 className="font-bold text-lg mb-3">Account</h2>
         <p className="text-slate-400 mb-3">Email: {user.email}</p>
         <form onSubmit={changePassword} className="flex gap-2">
@@ -185,15 +317,15 @@ function Settings({ user, theme, setTheme }) {
       <section>
         <h2 className="font-bold text-lg mb-3">Appearance</h2>
         <div className="flex gap-2">
-          {['light', 'dark'].map((name) => (
+          {['light', 'dark'].map((themeName) => (
             <button
-              key={name}
-              onClick={() => setTheme(name)}
+              key={themeName}
+              onClick={() => setTheme(themeName)}
               className={`px-5 py-2 rounded-lg capitalize cursor-pointer ${
-                theme === name ? 'bg-violet-600' : 'bg-slate-800'
+                theme === themeName ? 'bg-violet-600' : 'bg-slate-800'
               }`}
             >
-              {name}
+              {themeName}
             </button>
           ))}
         </div>

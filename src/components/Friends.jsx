@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import FriendChat from './FriendChat'
 
-function Friends() {
+function Friends({ userId, online }) {
   const [email, setEmail] = useState('')
   const [requests, setRequests] = useState([])
+  const [friends, setFriends] = useState([])
+  const [chatWith, setChatWith] = useState(null)
   const [message, setMessage] = useState('')
   const [refresh, setRefresh] = useState(0)
 
@@ -14,6 +17,14 @@ function Friends() {
         return
       }
       setRequests(data)
+    })
+
+    supabase.rpc('get_friends').then(({ data, error }) => {
+      if (error) {
+        setMessage(error.message)
+        return
+      }
+      setFriends(data)
     })
   }, [refresh])
 
@@ -35,9 +46,27 @@ function Friends() {
       setMessage(error.message)
       return
     }
-    setMessage(accept ? 'Friend added! Refresh the leaderboard.' : 'Request declined.')
+    setMessage(accept ? 'Friend added!' : 'Request declined.')
     setRefresh((count) => count + 1)
   }
+
+  if (chatWith) {
+    return (
+      <FriendChat
+        userId={userId}
+        friend={chatWith}
+        isOnline={online.has(chatWith.id)}
+        onBack={() => setChatWith(null)}
+      />
+    )
+  }
+
+  const sortedFriends = [...friends].sort(
+    (a, b) =>
+      Number(online.has(b.id)) - Number(online.has(a.id)) ||
+      a.username.localeCompare(b.username),
+  )
+  const onlineCount = friends.filter((friend) => online.has(friend.id)).length
 
   return (
     <div className="mt-8">
@@ -93,6 +122,45 @@ function Friends() {
             </div>
           </li>
         ))}
+      </ul>
+
+      <h3 className="font-semibold mt-6 mb-2 text-sm text-slate-400">
+        Your friends · {onlineCount} online
+      </h3>
+
+      {friends.length === 0 && (
+        <p className="text-slate-400 text-sm">No friends yet. Add one by email.</p>
+      )}
+
+      <ul className="space-y-2">
+        {sortedFriends.map((friend) => {
+          const isOnline = online.has(friend.id)
+
+          return (
+            <li
+              key={friend.id}
+              className="flex items-center justify-between bg-slate-800 rounded-xl px-4 py-3"
+            >
+              <span className="flex items-center gap-2">
+                <span
+                  className={`inline-block w-2.5 h-2.5 rounded-full ${
+                    isOnline ? 'bg-green-400' : 'bg-slate-700'
+                  }`}
+                />
+                {friend.username}
+                <span className="text-xs text-slate-400">
+                  {isOnline ? 'online' : 'offline'}
+                </span>
+              </span>
+              <button
+                onClick={() => setChatWith(friend)}
+                className="text-sm underline cursor-pointer"
+              >
+                Chat
+              </button>
+            </li>
+          )
+        })}
       </ul>
     </div>
   )
