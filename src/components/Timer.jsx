@@ -2,15 +2,29 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { calculateStats } from '../lib/stats'
 import { playMeow } from '../lib/meow'
+import {
+  setAmbientVolume,
+  startAmbient,
+  stopAmbient,
+  unlockAmbient,
+} from '../lib/ambient'
 import { DEFAULT_CAT } from '../lib/prefs'
 import { BADGES } from '../lib/badges'
 import { unlocksAtLevel } from '../lib/unlocks'
 import WeekChart from './WeekChart'
+import StudyCalendar from './StudyCalendar'
 import Cat from './Cat'
 
 const DEFAULTS = { focus: 25, break: 5 }
 const LIMITS = { focus: 180, break: 60 }
 const DEFAULT_GOAL = 60
+
+const SOUNDS = [
+  { id: 'off', label: 'Off' },
+  { id: 'rain', label: 'Rain' },
+  { id: 'waves', label: 'Waves' },
+  { id: 'brown', label: 'Brown noise' },
+]
 
 const CRANKY_LINES = [
   'MROWW!!',
@@ -41,6 +55,17 @@ function getSavedDurations() {
 function getSavedGoal() {
   const saved = Number(localStorage.getItem('dailyGoal'))
   return saved >= 10 ? clampGoal(saved) : DEFAULT_GOAL
+}
+
+function getSavedSound() {
+  const saved = localStorage.getItem('ambientSound')
+  return SOUNDS.some((sound) => sound.id === saved) ? saved : 'off'
+}
+
+function getSavedVolume() {
+  const raw = localStorage.getItem('ambientVolume')
+  const saved = raw === null ? 0.5 : Number(raw)
+  return Number.isFinite(saved) ? Math.min(1, Math.max(0, saved)) : 0.5
 }
 
 async function fetchStats() {
@@ -78,6 +103,8 @@ function Timer({
   const [subject, setSubject] = useState(
     () => localStorage.getItem('subject') || '',
   )
+  const [sound, setSound] = useState(getSavedSound)
+  const [volume, setVolume] = useState(getSavedVolume)
   const [mode, setMode] = useState('focus')
   const [secondsLeft, setSecondsLeft] = useState(() => durations.focus * 60)
   const [endTime, setEndTime] = useState(null)
@@ -105,6 +132,18 @@ function Timer({
   useEffect(() => {
     if (onFocusChange) onFocusChange(isFocusing)
   }, [isFocusing, onFocusChange])
+
+  // Focus sounds play only while the cat is asleep
+  useEffect(() => {
+    if (isFocusing && sound !== 'off') {
+      startAmbient(sound, volume)
+    } else {
+      stopAmbient()
+    }
+
+    return () => stopAmbient()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocusing, sound])
 
   useEffect(() => {
     fetchStats()
@@ -248,6 +287,7 @@ function Timer({
       setSecondsLeft(Math.max(0, Math.ceil((endTime - Date.now()) / 1000)))
       setEndTime(null)
     } else {
+      unlockAmbient()
       setMessage('')
       setFlash(null)
       setEndTime(Date.now() + secondsLeft * 1000)
@@ -265,6 +305,18 @@ function Timer({
   function changeSubject(value) {
     setSubject(value)
     localStorage.setItem('subject', value)
+  }
+
+  function changeSound(value) {
+    setSound(value)
+    localStorage.setItem('ambientSound', value)
+  }
+
+  function changeVolume(value) {
+    const next = Number(value)
+    setVolume(next)
+    localStorage.setItem('ambientVolume', String(next))
+    setAmbientVolume(next)
   }
 
   function applyDurations(event) {
@@ -384,6 +436,38 @@ function Timer({
         </button>
       </div>
 
+      <div className="flex flex-wrap items-center justify-center gap-4 mt-5 text-sm text-slate-400">
+        <label className="flex items-center gap-2">
+          Focus sound
+          <select
+            value={sound}
+            onChange={(e) => changeSound(e.target.value)}
+            className="px-3 py-2 rounded-lg bg-slate-800 text-white outline-none focus:ring-2 focus:ring-violet-500"
+          >
+            {SOUNDS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {sound !== 'off' && (
+          <label className="flex items-center gap-2">
+            Volume
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={volume}
+              onChange={(e) => changeVolume(e.target.value)}
+              className="w-28 accent-violet-600"
+            />
+          </label>
+        )}
+      </div>
+
       <form
         onSubmit={applyDurations}
         className="flex flex-wrap justify-center items-end gap-3 mt-6"
@@ -452,6 +536,8 @@ function Timer({
       </div>
 
       <WeekChart data={stats.week} />
+
+      <StudyCalendar daily={stats.daily} goal={goal} />
 
       {stats.subjects.length > 0 && (
         <div className="mt-8 text-left">
