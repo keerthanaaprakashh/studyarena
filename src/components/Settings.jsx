@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { TAB_OPTIONS } from '../lib/prefs'
+import { ACCESSORY_LEVELS, COLOR_LEVELS } from '../lib/unlocks'
 import { ACCESSORIES, CAT_COLORS } from './Cat'
 
 const TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -41,7 +42,7 @@ export function Avatar({ user, size = 40 }) {
   )
 }
 
-function Settings({ user, theme, setTheme, prefs, focusing }) {
+function Settings({ user, theme, setTheme, prefs, focusing, level }) {
   const {
     cat,
     updateCat,
@@ -189,41 +190,63 @@ function Settings({ user, theme, setTheme, prefs, focusing }) {
           </label>
 
           <div>
-            <p className="text-sm text-slate-400 mb-2">Fur colour</p>
+            <p className="text-sm text-slate-400 mb-2">
+              Fur colour (more unlock as you level up)
+            </p>
             <div className="flex gap-3">
-              {CAT_COLORS.map((option) => (
-                <button
-                  key={option.value}
-                  onClick={() => updateCat({ color: option.value })}
-                  aria-label={option.name}
-                  title={option.name}
-                  style={{ background: option.value }}
-                  className={`w-9 h-9 rounded-full border-2 cursor-pointer ${
-                    cat.color === option.value
-                      ? 'border-violet-500 ring-2 ring-violet-500'
-                      : 'border-slate-700'
-                  }`}
-                />
-              ))}
+              {CAT_COLORS.map((option) => {
+                const need = COLOR_LEVELS[option.value]
+                const locked = level < need
+
+                return (
+                  <button
+                    key={option.value}
+                    onClick={() => updateCat({ color: option.value })}
+                    disabled={locked}
+                    aria-label={option.name}
+                    title={
+                      locked
+                        ? `${option.name} unlocks at level ${need}`
+                        : option.name
+                    }
+                    style={{ background: option.value }}
+                    className={`w-9 h-9 rounded-full border-2 cursor-pointer ${
+                      locked ? 'opacity-30' : ''
+                    } ${
+                      cat.color === option.value
+                        ? 'border-violet-500 ring-2 ring-violet-500'
+                        : 'border-slate-700'
+                    }`}
+                  />
+                )
+              })}
             </div>
           </div>
 
           <div>
             <p className="text-sm text-slate-400 mb-2">Accessory</p>
             <div className="flex flex-wrap gap-2">
-              {ACCESSORIES.map((option) => (
-                <button
-                  key={option}
-                  onClick={() => updateCat({ accessory: option })}
-                  className={`px-4 py-1 rounded-full text-sm cursor-pointer ${
-                    cat.accessory === option
-                      ? 'bg-violet-600'
-                      : 'bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
+              {ACCESSORIES.map((option) => {
+                const need = ACCESSORY_LEVELS[option]
+                const locked = level < need
+
+                return (
+                  <button
+                    key={option}
+                    onClick={() => updateCat({ accessory: option })}
+                    disabled={locked}
+                    title={locked ? `Unlocks at level ${need}` : option}
+                    className={`px-4 py-1 rounded-full text-sm cursor-pointer ${
+                      cat.accessory === option
+                        ? 'bg-violet-600'
+                        : 'bg-slate-800 text-slate-300'
+                    } ${locked ? 'opacity-40' : ''}`}
+                  >
+                    {option}
+                    {locked && ` · Lv ${need}`}
+                  </button>
+                )
+              })}
             </div>
           </div>
 

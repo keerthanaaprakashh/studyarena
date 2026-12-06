@@ -9,9 +9,11 @@ import StudyRooms from './components/StudyRooms'
 import Classrooms from './components/Classrooms'
 import Leaderboard from './components/Leaderboard'
 import Friends from './components/Friends'
+import Badges from './components/Badges'
 import Settings, { Avatar } from './components/Settings'
+import './cursor.css'
 
-const TABS = ['Focus', 'Classrooms', 'Rooms', 'Friends']
+const TABS = ['Focus', 'Classrooms', 'Rooms', 'Friends', 'Badges']
 
 const CARD = 'bg-slate-900 border border-slate-700 rounded-2xl px-6 pb-6'
 const MENU_ITEM =
@@ -33,6 +35,7 @@ function App() {
   const [tab, setTab] = useState('Focus')
   const [menuOpen, setMenuOpen] = useState(false)
   const [focusing, setFocusing] = useState(false)
+  const [stats, setStats] = useState(null)
   const menuRef = useRef(null)
 
   const prefs = usePrefs()
@@ -166,6 +169,7 @@ function App() {
               rules={prefs.rules}
               muted={prefs.muted}
               onFocusChange={setFocusing}
+              onStatsChange={setStats}
             />
           </div>
         </div>
@@ -195,6 +199,12 @@ function App() {
           </div>
         </div>
 
+        <div className={tab === 'Badges' ? 'max-w-xl mx-auto' : 'hidden'}>
+          <div className={`${CARD} pt-0`}>
+            {stats && <Badges stats={stats} />}
+          </div>
+        </div>
+
         <div className={tab === 'Settings' ? 'max-w-xl mx-auto' : 'hidden'}>
           <div className={`${CARD} pt-0`}>
             <Settings
@@ -203,6 +213,7 @@ function App() {
               setTheme={setTheme}
               prefs={prefs}
               focusing={focusing}
+              level={stats?.level ?? 1}
             />
           </div>
         </div>

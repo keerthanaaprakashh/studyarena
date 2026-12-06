@@ -1,0 +1,33 @@
+/* White paw cursor. Pink pad when hovering something clickable. */
+:root {
+  --paw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='white' stroke='%233a2f2a' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath d='M16 15 C11 15 8.5 19 8.5 22.5 C8.5 26 11.5 27.5 16 25.5 C20.5 27.5 23.5 26 23.5 22.5 C23.5 19 21 15 16 15 Z'/%3E%3Cellipse cx='7' cy='14' rx='2.8' ry='3.7' transform='rotate(-20 7 14)'/%3E%3Cellipse cx='12.5' cy='8.5' rx='2.9' ry='3.9'/%3E%3Cellipse cx='19.5' cy='8.5' rx='2.9' ry='3.9'/%3E%3Cellipse cx='25' cy='14' rx='2.8' ry='3.7' transform='rotate(20 25 14)'/%3E%3C/g%3E%3C/svg%3E") 16 6, auto;
+
+  --paw-click: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='white' stroke='%233a2f2a' stroke-width='1.5' stroke-linejoin='round'%3E%3Cpath fill='%23ffc2d1' d='M16 15 C11 15 8.5 19 8.5 22.5 C8.5 26 11.5 27.5 16 25.5 C20.5 27.5 23.5 26 23.5 22.5 C23.5 19 21 15 16 15 Z'/%3E%3Cellipse cx='7' cy='14' rx='2.8' ry='3.7' transform='rotate(-20 7 14)'/%3E%3Cellipse cx='12.5' cy='8.5' rx='2.9' ry='3.9'/%3E%3Cellipse cx='19.5' cy='8.5' rx='2.9' ry='3.9'/%3E%3Cellipse cx='25' cy='14' rx='2.8' ry='3.7' transform='rotate(20 25 14)'/%3E%3C/g%3E%3C/svg%3E") 16 6, pointer;
+}
+
+* {
+  cursor: var(--paw);
+}
+
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='number'],
+textarea {
+  cursor: text;
+}
+
+button,
+a,
+summary,
+select,
+input[type='checkbox'],
+input[type='file'],
+[class*='cursor-pointer'] {
+  cursor: var(--paw-click) !important;
+}
+
+button:disabled,
+input:disabled {
+  cursor: var(--paw) !important;
+}

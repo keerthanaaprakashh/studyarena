@@ -1,13 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { calculateStats } from '../lib/stats'
 import { playMeow } from '../lib/meow'
 import { DEFAULT_CAT } from '../lib/prefs'
+import { BADGES } from '../lib/badges'
+import { unlocksAtLevel } from '../lib/unlocks'
 import WeekChart from './WeekChart'
 import Cat from './Cat'
 
 const DEFAULTS = { focus: 25, break: 5 }
 const LIMITS = { focus: 180, break: 60 }
+const DEFAULT_GOAL = 60
 
 const CRANKY_LINES = [
   'MROWW!!',
@@ -21,6 +24,10 @@ function clamp(value, max) {
   return Math.min(max, Math.max(1, Math.round(Number(value)) || 1))
 }
 
+function clampGoal(value) {
+  return Math.min(600, Math.max(10, Math.round(Number(value)) || DEFAULT_GOAL))
+}
+
 function getSavedDurations() {
   const saved = JSON.parse(localStorage.getItem('durations') || 'null')
   if (!saved) return DEFAULTS
@@ -31,10 +38,15 @@ function getSavedDurations() {
   }
 }
 
+function getSavedGoal() {
+  const saved = Number(localStorage.getItem('dailyGoal'))
+  return saved >= 10 ? clampGoal(saved) : DEFAULT_GOAL
+}
+
 async function fetchStats() {
   const { data, error } = await supabase
     .from('study_sessions')
-    .select('minutes, completed_at')
+    .select('minutes, completed_at, subject')
     .order('completed_at', { ascending: false })
 
   if (error) throw error
@@ -42,27 +54,53 @@ async function fetchStats() {
   return calculateStats(data)
 }
 
-async function addSession(minutes) {
-  const { error } = await supabase.from('study_sessions').insert({ minutes })
+async function addSession(minutes, subject) {
+  const { error } = await supabase
+    .from('study_sessions')
+    .insert({ minutes, subject })
 
   if (error) throw error
 
   return fetchStats()
 }
 
-function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
+function Timer({
+  activeTab = 'Focus',
+  cat,
+  rules,
+  muted,
+  onFocusChange,
+  onStatsChange,
+}) {
   const [durations, setDurations] = useState(getSavedDurations)
-  const [draft, setDraft] = useState(durations)
+  const [goal, setGoal] = useState(getSavedGoal)
+  const [draft, setDraft] = useState(() => ({ ...durations, goal }))
+  const [subject, setSubject] = useState(
+    () => localStorage.getItem('subject') || '',
+  )
   const [mode, setMode] = useState('focus')
   const [secondsLeft, setSecondsLeft] = useState(() => durations.focus * 60)
   const [endTime, setEndTime] = useState(null)
   const [stats, setStats] = useState(() => calculateStats([]))
   const [message, setMessage] = useState('')
   const [flash, setFlash] = useState(null)
+  const live = useRef({ goal, today: 0, level: 1, badges: [] })
 
   const isRunning = endTime !== null
   const isFocusing = isRunning && mode === 'focus'
   const catName = cat.name.trim() || DEFAULT_CAT.name
+
+  useEffect(() => {
+    live.current = {
+      goal,
+      today: stats.today,
+      level: stats.level,
+      badges: BADGES.filter((badge) => badge.earned(stats)).map(
+        (badge) => badge.id,
+      ),
+    }
+    if (onStatsChange) onStatsChange(stats)
+  }, [goal, stats, onStatsChange])
 
   useEffect(() => {
     if (onFocusChange) onFocusChange(isFocusing)
@@ -95,12 +133,42 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
       clearInterval(id)
 
       if (mode === 'focus') {
+        const before = live.current
+
         setMessage('Saving...')
         setFlash({ mood: 'happy', text: 'Purrrr. Good job!' })
-        addSession(durations.focus)
+        addSession(durations.focus, subject.trim() || 'General')
           .then((newStats) => {
             setStats(newStats)
-            setMessage('Session saved.')
+
+            const reachedGoal =
+              before.today < before.goal && newStats.today >= before.goal
+            const leveledUp = newStats.level > before.level
+
+            const unlocked = []
+            for (let level = before.level + 1; level <= newStats.level; level++) {
+              unlocked.push(...unlocksAtLevel(level))
+            }
+
+            const newBadges = BADGES.filter(
+              (badge) =>
+                badge.earned(newStats) && !before.badges.includes(badge.id),
+            ).map((badge) => badge.name)
+
+            const notes = []
+            if (reachedGoal) notes.push('Daily goal reached!')
+            if (leveledUp) notes.push(`Level ${newStats.level}!`)
+            if (unlocked.length) notes.push(`Unlocked: ${unlocked.join(', ')}.`)
+            if (newBadges.length) notes.push(`New badge: ${newBadges.join(', ')}.`)
+            setMessage(['Session saved.', ...notes].join(' '))
+
+            if (leveledUp) {
+              setFlash({ mood: 'happy', text: `Level ${newStats.level}!` })
+            } else if (reachedGoal) {
+              setFlash({ mood: 'happy', text: 'Daily goal reached!' })
+            } else if (newBadges.length) {
+              setFlash({ mood: 'happy', text: 'New badge!' })
+            }
           })
           .catch((error) => setMessage(`Error: ${error.message}`))
       }
@@ -112,7 +180,7 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
     }, 250)
 
     return () => clearInterval(id)
-  }, [endTime, mode, durations])
+  }, [endTime, mode, durations, subject])
 
   function wakeCat(reason) {
     const line = CRANKY_LINES[Math.floor(Math.random() * CRANKY_LINES.length)]
@@ -126,7 +194,13 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
   // Wake the cat if you open an in-app tab that is not allowed
   useEffect(() => {
     if (!isFocusing) return
-    if (activeTab === 'Focus' || rules.allowedTabs.includes(activeTab)) return
+    if (
+      activeTab === 'Focus' ||
+      activeTab === 'Badges' ||
+      rules.allowedTabs.includes(activeTab)
+    ) {
+      return
+    }
 
     wakeCat(` because you opened ${activeTab}`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -188,15 +262,24 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
     setSecondsLeft(durations[newMode] * 60)
   }
 
+  function changeSubject(value) {
+    setSubject(value)
+    localStorage.setItem('subject', value)
+  }
+
   function applyDurations(event) {
     event.preventDefault()
     const next = {
       focus: clamp(draft.focus, LIMITS.focus),
       break: clamp(draft.break, LIMITS.break),
     }
+    const nextGoal = clampGoal(draft.goal)
+
     localStorage.setItem('durations', JSON.stringify(next))
+    localStorage.setItem('dailyGoal', String(nextGoal))
     setDurations(next)
-    setDraft(next)
+    setGoal(nextGoal)
+    setDraft({ ...next, goal: nextGoal })
     setEndTime(null)
     setSecondsLeft(next[mode] * 60)
     setMessage('Timer updated.')
@@ -208,6 +291,9 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
   const baseMood = isFocusing ? 'sleeping' : 'idle'
   const mood = flash ? flash.mood : baseMood
 
+  const goalReached = stats.today >= goal
+  const goalPercent = Math.min(100, Math.round((stats.today / goal) * 100))
+
   let status = ''
   if (!flash) {
     if (isFocusing) {
@@ -215,7 +301,9 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
     } else if (isRunning) {
       status = 'Break time. Stretch your legs.'
     } else if (mode === 'focus') {
-      status = `Press Start to let ${catName} nap while you focus.`
+      status = goalReached
+        ? `${catName} is proud of you. Daily goal done!`
+        : `Press Start to let ${catName} nap while you focus.`
     } else {
       status = 'Take a short break.'
     }
@@ -227,10 +315,11 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
     { label: 'Level', value: stats.level },
     { label: 'Sessions', value: stats.sessions },
     { label: 'Minutes', value: stats.minutes },
-    { label: 'Today (min)', value: stats.week.at(-1).minutes },
+    { label: 'Today (min)', value: stats.today },
   ]
 
   const startLabel = isRunning ? (mode === 'focus' ? 'Give up' : 'Pause') : 'Start'
+  const topSubject = stats.subjects[0]?.minutes || 1
 
   return (
     <div className="text-center">
@@ -257,6 +346,23 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
             {name}
           </button>
         ))}
+      </div>
+
+      <div className="mt-5">
+        <input
+          list="subject-list"
+          placeholder="What are you studying?"
+          value={subject}
+          onChange={(e) => changeSubject(e.target.value)}
+          maxLength={30}
+          disabled={isRunning}
+          className="block w-full max-w-xs mx-auto px-4 py-2 rounded-xl bg-slate-800 text-center outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-50"
+        />
+        <datalist id="subject-list">
+          {stats.subjects.map((item) => (
+            <option key={item.subject} value={item.subject} />
+          ))}
+        </datalist>
       </div>
 
       <div className="text-7xl font-mono font-bold my-8">
@@ -297,6 +403,19 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
             />
           </label>
         ))}
+        <label className="text-xs text-slate-400">
+          Daily goal (min)
+          <input
+            type="number"
+            min="10"
+            max="600"
+            value={draft.goal}
+            onChange={(e) => setDraft({ ...draft, goal: e.target.value })}
+            disabled={isRunning}
+            required
+            className="block w-28 mt-1 px-3 py-2 rounded-lg bg-slate-800 text-white text-base disabled:opacity-50"
+          />
+        </label>
         <button
           type="submit"
           disabled={isRunning}
@@ -308,7 +427,22 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
 
       {message && <p className="mt-4 text-amber-400">{message}</p>}
 
-      <div className="grid grid-cols-3 gap-2 mt-8">
+      <div className="mt-8 text-left">
+        <div className="flex justify-between text-sm">
+          <span className="font-semibold">Daily goal</span>
+          <span className="text-slate-400">
+            {stats.today} / {goal} min{goalReached ? ' ✓' : ''}
+          </span>
+        </div>
+        <div className="h-3 mt-2 rounded-full bg-slate-800 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-violet-600 transition-all"
+            style={{ width: `${goalPercent}%` }}
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2 mt-6">
         {cards.map((card) => (
           <div key={card.label} className="bg-slate-800 rounded-xl py-3">
             <p className="text-xl font-bold">{card.value}</p>
@@ -318,6 +452,30 @@ function Timer({ activeTab = 'Focus', cat, rules, muted, onFocusChange }) {
       </div>
 
       <WeekChart data={stats.week} />
+
+      {stats.subjects.length > 0 && (
+        <div className="mt-8 text-left">
+          <h2 className="font-semibold mb-3">Time by subject</h2>
+          <ul className="space-y-3">
+            {stats.subjects.slice(0, 5).map((item) => (
+              <li key={item.subject}>
+                <div className="flex justify-between text-sm">
+                  <span>{item.subject}</span>
+                  <span className="text-slate-400">{item.minutes} min</span>
+                </div>
+                <div className="h-2 mt-1 rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-violet-600"
+                    style={{
+                      width: `${Math.round((item.minutes / topSubject) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   )
 }

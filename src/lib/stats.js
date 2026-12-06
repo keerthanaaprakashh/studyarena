@@ -1,9 +1,31 @@
 export function calculateStats(rows) {
   const minutesByDay = {}
+  const minutesBySubject = {}
+  const dayStarts = new Set()
+  let longestSession = 0
+  let earlyBird = false
+  let nightOwl = false
 
   for (const row of rows) {
-    const day = new Date(row.completed_at).toDateString()
+    const completed = new Date(row.completed_at)
+    const day = completed.toDateString()
     minutesByDay[day] = (minutesByDay[day] || 0) + row.minutes
+    dayStarts.add(
+      new Date(
+        completed.getFullYear(),
+        completed.getMonth(),
+        completed.getDate(),
+      ).getTime(),
+    )
+
+    const subject = row.subject || 'General'
+    minutesBySubject[subject] = (minutesBySubject[subject] || 0) + row.minutes
+
+    longestSession = Math.max(longestSession, row.minutes)
+
+    const hour = completed.getHours()
+    if (hour >= 4 && hour < 7) earlyBird = true
+    if (hour >= 23 || hour < 4) nightOwl = true
   }
 
   const totalMinutes = rows.reduce((total, row) => total + row.minutes, 0)
@@ -20,6 +42,18 @@ export function calculateStats(rows) {
     date.setDate(date.getDate() - 1)
   }
 
+  // Longest run of consecutive study days ever
+  let bestStreak = 0
+  let run = 0
+  let previous = null
+  for (const start of [...dayStarts].sort((a, b) => a - b)) {
+    const nextDay =
+      previous !== null && Math.round((start - previous) / 86400000) === 1
+    run = nextDay ? run + 1 : 1
+    bestStreak = Math.max(bestStreak, run)
+    previous = start
+  }
+
   const week = []
   for (let daysAgo = 6; daysAgo >= 0; daysAgo--) {
     const day = new Date()
@@ -30,12 +64,24 @@ export function calculateStats(rows) {
     })
   }
 
+  const subjects = Object.entries(minutesBySubject)
+    .map(([subject, minutes]) => ({ subject, minutes }))
+    .sort((a, b) => b.minutes - a.minutes)
+
   return {
     sessions: rows.length,
     minutes: totalMinutes,
     xp: totalMinutes,
     level: Math.floor(totalMinutes / 100) + 1,
     streak,
+    bestStreak,
+    bestDay: Math.max(0, ...Object.values(minutesByDay)),
+    longestSession,
+    subjectCount: subjects.length,
+    earlyBird,
+    nightOwl,
     week,
+    subjects,
+    today: minutesByDay[new Date().toDateString()] || 0,
   }
 }
