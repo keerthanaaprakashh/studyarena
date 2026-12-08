@@ -2,6 +2,14 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { TAB_OPTIONS } from '../lib/prefs'
 import { ACCESSORY_LEVELS, COLOR_LEVELS } from '../lib/unlocks'
+import {
+  CURSOR_COLORS,
+  DEFAULT_CURSOR,
+  applyCursor,
+  getSavedCursor,
+  pawDataUrl,
+  saveCursor,
+} from '../lib/cursor'
 import { ACCESSORIES, CAT_COLORS } from './Cat'
 
 const TYPES = ['image/png', 'image/jpeg', 'image/webp']
@@ -59,6 +67,14 @@ function Settings({ user, theme, setTheme, prefs, focusing, level }) {
   const [photoMsg, setPhotoMsg] = useState('')
   const [passMsg, setPassMsg] = useState('')
   const [busy, setBusy] = useState(false)
+  const [cursor, setCursor] = useState(getSavedCursor)
+
+  function updateCursor(patch) {
+    const next = { ...cursor, ...patch }
+    setCursor(next)
+    saveCursor(next)
+    applyCursor(next)
+  }
 
   async function saveName(event) {
     event.preventDefault()
@@ -255,6 +271,72 @@ function Settings({ user, theme, setTheme, prefs, focusing, level }) {
             Mute meows
           </label>
         </div>
+      </section>
+
+      <section>
+        <h2 className="font-bold text-lg mb-3">Cursor</h2>
+
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 shrink-0 rounded-xl bg-slate-800 flex items-center justify-center">
+            <img
+              src={pawDataUrl(cursor.color, cursor.size)}
+              alt="Cursor preview"
+              style={{ width: cursor.size, height: cursor.size }}
+            />
+          </div>
+
+          <div className="space-y-3 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              {CURSOR_COLORS.map((option) => (
+                <button
+                  key={option.value}
+                  onClick={() => updateCursor({ color: option.value })}
+                  aria-label={option.name}
+                  title={option.name}
+                  style={{ background: option.value }}
+                  className={`w-8 h-8 rounded-full border-2 cursor-pointer ${
+                    cursor.color.toLowerCase() === option.value
+                      ? 'border-violet-500 ring-2 ring-violet-500'
+                      : 'border-slate-700'
+                  }`}
+                />
+              ))}
+              <label
+                title="Pick any colour"
+                className="flex items-center gap-1 text-xs text-slate-400 cursor-pointer"
+              >
+                <input
+                  type="color"
+                  value={cursor.color}
+                  onChange={(e) => updateCursor({ color: e.target.value })}
+                  className="w-8 h-8 p-0 border-0 bg-transparent"
+                />
+                Custom
+              </label>
+            </div>
+
+            <label className="flex items-center gap-3 text-sm text-slate-400">
+              Size
+              <input
+                type="range"
+                min="20"
+                max="40"
+                step="2"
+                value={cursor.size}
+                onChange={(e) => updateCursor({ size: Number(e.target.value) })}
+                className="w-36 accent-violet-600"
+              />
+              {cursor.size}px
+            </label>
+          </div>
+        </div>
+
+        <button
+          onClick={() => updateCursor(DEFAULT_CURSOR)}
+          className="mt-3 text-sm text-slate-400 underline cursor-pointer"
+        >
+          Reset cursor
+        </button>
       </section>
 
       <section>
