@@ -1,0 +1,40 @@
+/* Faint paw prints behind the app */
+.app-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='%23999999' fill-opacity='0.12'%3E%3Cg transform='translate(20 20) rotate(-20 16 16)'%3E%3Cellipse cx='16' cy='22' rx='7' ry='6'/%3E%3Ccircle cx='6' cy='14' r='3'/%3E%3Ccircle cx='12' cy='8' r='3'/%3E%3Ccircle cx='20' cy='8' r='3'/%3E%3Ccircle cx='26' cy='14' r='3'/%3E%3C/g%3E%3Cg transform='translate(100 95) rotate(25 16 16)'%3E%3Cellipse cx='16' cy='22' rx='7' ry='6'/%3E%3Ccircle cx='6' cy='14' r='3'/%3E%3Ccircle cx='12' cy='8' r='3'/%3E%3Ccircle cx='20' cy='8' r='3'/%3E%3Ccircle cx='26' cy='14' r='3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
+
+.cozy-card {
+  box-shadow: 0 6px 0 var(--color-slate-700);
+}
+
+button:not(:disabled):active {
+  scale: 0.96;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes flip-in {
+  from {
+    transform: rotateX(80deg);
+  }
+}
+
+.pop-in {
+  animation: pop-in 0.3s ease-out;
+}
+
+.flip-in {
+  animation: flip-in 0.25s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in,
+  .flip-in {
+    animation: none;
+  }
+}

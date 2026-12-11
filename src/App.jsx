@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from './lib/supabase'
-import { usePrefs } from './lib/prefs'
+import { DEFAULT_CAT, usePrefs } from './lib/prefs'
 import { useOnline } from './lib/useOnline'
 import Auth from './components/Auth'
 import ResetPassword from './components/ResetPassword'
@@ -11,11 +11,16 @@ import Leaderboard from './components/Leaderboard'
 import Friends from './components/Friends'
 import Badges from './components/Badges'
 import Settings, { Avatar } from './components/Settings'
+import Todos from './components/Todos'
+import Flashcards from './components/Flashcards'
+import CatCorner, { CatNote } from './components/CatCorner'
 import './cursor.css'
+import './restyle.css'
 
-const TABS = ['Focus', 'Classrooms', 'Rooms', 'Friends', 'Badges']
+const TABS = ['Focus', 'Cards', 'Classrooms', 'Rooms', 'Friends', 'Badges']
 
-const CARD = 'bg-slate-900 border border-slate-700 rounded-2xl px-6 pb-6'
+const CARD =
+  'cozy-card bg-slate-900 border-2 border-slate-700 rounded-3xl px-6 pb-6'
 const MENU_ITEM =
   'block w-full text-left px-4 py-2 hover:bg-slate-800 cursor-pointer'
 
@@ -40,6 +45,7 @@ function App() {
 
   const prefs = usePrefs()
   const online = useOnline(session?.user.id)
+  const catName = prefs.cat.name.trim() || DEFAULT_CAT.name
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -73,7 +79,7 @@ function App() {
 
   if (loading || !session || recovering) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center gap-4 p-4">
+      <div className="app-bg min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center gap-4 p-4">
         {loading ? (
           <p>Loading...</p>
         ) : recovering && session ? (
@@ -92,64 +98,75 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
-      <header className="bg-slate-900 border-b border-slate-700">
+    <div className="app-bg min-h-screen bg-slate-950 text-white">
+      <header className="bg-slate-900 border-b-2 border-slate-700">
         <div className="max-w-5xl mx-auto px-4 pt-4">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="text-xl font-bold">StudyArena</h1>
+            <h1 className="text-xl font-bold flex items-center gap-2">
+              <img src="/logo.png" alt="" className="w-9 h-9 object-contain" />
+              StudyArena
+            </h1>
 
-            <div className="relative" ref={menuRef}>
-              <button
-                onClick={() => setMenuOpen(!menuOpen)}
-                aria-label="Account menu"
-                className="rounded-full cursor-pointer hover:opacity-80"
-              >
-                <Avatar user={session.user} />
-              </button>
-
-              {menuOpen && (
-                <div className="absolute right-0 mt-2 w-52 z-10 bg-slate-900 border border-slate-700 rounded-xl shadow-lg py-1">
-                  <p className="px-4 py-2 text-sm text-slate-400 truncate">
-                    {username}
-                  </p>
-                  <button
-                    onClick={() => {
-                      setTab('Settings')
-                      setMenuOpen(false)
-                    }}
-                    className={MENU_ITEM}
-                  >
-                    Settings
-                  </button>
-                  <button
-                    onClick={() => {
-                      setTheme(nextTheme)
-                      setMenuOpen(false)
-                    }}
-                    className={MENU_ITEM}
-                  >
-                    {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-                  </button>
-                  <button
-                    onClick={() => supabase.auth.signOut()}
-                    className={`${MENU_ITEM} text-red-400`}
-                  >
-                    Log out
-                  </button>
-                </div>
+            <div className="flex items-center gap-3">
+              {stats && (
+                <span className="px-3 py-1 rounded-full bg-slate-800 text-sm font-bold">
+                  Lv {stats.level} | {stats.streak} day streak
+                </span>
               )}
+
+              <div className="relative" ref={menuRef}>
+                <button
+                  onClick={() => setMenuOpen(!menuOpen)}
+                  aria-label="Account menu"
+                  className="rounded-full cursor-pointer hover:opacity-80"
+                >
+                  <Avatar user={session.user} />
+                </button>
+
+                {menuOpen && (
+                  <div className="absolute right-0 mt-2 w-52 z-30 bg-slate-900 border border-slate-700 rounded-xl shadow-lg py-1">
+                    <p className="px-4 py-2 text-sm text-slate-400 truncate">
+                      {username}
+                    </p>
+                    <button
+                      onClick={() => {
+                        setTab('Settings')
+                        setMenuOpen(false)
+                      }}
+                      className={MENU_ITEM}
+                    >
+                      Settings
+                    </button>
+                    <button
+                      onClick={() => {
+                        setTheme(nextTheme)
+                        setMenuOpen(false)
+                      }}
+                      className={MENU_ITEM}
+                    >
+                      {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                    </button>
+                    <button
+                      onClick={() => supabase.auth.signOut()}
+                      className={`${MENU_ITEM} text-red-400`}
+                    >
+                      Log out
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
-          <nav className="flex gap-6 mt-4 overflow-x-auto">
+          <nav className="flex gap-2 mt-4 pb-3 overflow-x-auto">
             {TABS.map((name) => (
               <button
                 key={name}
                 onClick={() => setTab(name)}
-                className={`pb-3 border-b-2 cursor-pointer ${
+                className={`px-4 py-1 rounded-full cursor-pointer ${
                   tab === name
-                    ? 'border-violet-500 font-bold'
-                    : 'border-transparent text-slate-400'
+                    ? 'bg-violet-600 font-bold'
+                    : 'text-slate-400 hover:bg-slate-800'
                 }`}
               >
                 {name}
@@ -160,17 +177,36 @@ function App() {
       </header>
 
       {/* Tabs are hidden, not removed, so the timer and rooms keep running */}
-      <main className="max-w-5xl mx-auto p-4">
-        <div className={tab === 'Focus' ? 'max-w-xl mx-auto' : 'hidden'}>
+      <main className="max-w-5xl mx-auto p-4 pb-40">
+        <div
+          className={
+            tab === 'Focus'
+              ? 'grid gap-5 items-start lg:grid-cols-[minmax(0,1fr)_20rem]'
+              : 'hidden'
+          }
+        >
+          <div className="min-w-0">
+            <CatNote stats={stats} focusing={focusing} name={catName} />
+            <div className={CARD}>
+              <Timer
+                // Flashcards count as studying, so they never wake the cat
+                activeTab={tab === 'Cards' ? 'Focus' : tab}
+                cat={prefs.cat}
+                rules={prefs.rules}
+                muted={prefs.muted}
+                onFocusChange={setFocusing}
+                onStatsChange={setStats}
+              />
+            </div>
+          </div>
           <div className={CARD}>
-            <Timer
-              activeTab={tab}
-              cat={prefs.cat}
-              rules={prefs.rules}
-              muted={prefs.muted}
-              onFocusChange={setFocusing}
-              onStatsChange={setStats}
-            />
+            <Todos />
+          </div>
+        </div>
+
+        <div className={tab === 'Cards' ? 'max-w-xl mx-auto' : 'hidden'}>
+          <div className={CARD}>
+            <Flashcards />
           </div>
         </div>
 
@@ -218,6 +254,15 @@ function App() {
           </div>
         </div>
       </main>
+
+      {tab !== 'Focus' && (
+        <CatCorner
+          stats={stats}
+          focusing={focusing}
+          cat={prefs.cat}
+          name={catName}
+        />
+      )}
     </div>
   )
 }
