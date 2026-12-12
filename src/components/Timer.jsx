@@ -11,8 +11,8 @@ import {
 import { DEFAULT_CAT } from '../lib/prefs'
 import { BADGES } from '../lib/badges'
 import { unlocksAtLevel } from '../lib/unlocks'
+import { useExtension } from '../lib/extension'
 import WeekChart from './WeekChart'
-import StudyCalendar from './StudyCalendar'
 import Cat from './Cat'
 
 const DEFAULTS = { focus: 25, break: 5 }
@@ -93,6 +93,7 @@ function Timer({
   activeTab = 'Focus',
   cat,
   rules,
+  sites,
   muted,
   onFocusChange,
   onStatsChange,
@@ -111,11 +112,25 @@ function Timer({
   const [stats, setStats] = useState(() => calculateStats([]))
   const [message, setMessage] = useState('')
   const [flash, setFlash] = useState(null)
+  const [away, setAway] = useState(false)
   const live = useRef({ goal, today: 0, level: 1, badges: [] })
 
   const isRunning = endTime !== null
   const isFocusing = isRunning && mode === 'focus'
   const catName = cat.name.trim() || DEFAULT_CAT.name
+
+  // Tab guard: the Chrome extension tells us which site is open
+  const extension = useExtension({
+    focusing: isFocusing,
+    sites,
+    onWake: (reason, host) =>
+      wakeCat(
+        reason === 'blocked'
+          ? ` because you opened ${host}`
+          : ` because ${host} is not a study site`,
+      ),
+    onAway: setAway,
+  })
 
   useEffect(() => {
     live.current = {
@@ -245,21 +260,21 @@ function Timer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab])
 
-  // Wake the cat if you leave this page for longer than the grace period
+  // Without the extension: wake the cat if you leave this page for longer than the grace period
   useEffect(() => {
-    if (!isFocusing || !rules.leaveEnabled) return
+    if (!isFocusing || !rules.leaveEnabled || extension.connected) return
 
     let timer = null
 
     function check() {
-      const away = document.hidden || !document.hasFocus()
+      const gone = document.hidden || !document.hasFocus()
 
-      if (away && timer === null) {
+      if (gone && timer === null) {
         timer = setTimeout(() => {
           timer = null
           wakeCat(' because you left the page')
         }, rules.grace * 1000)
-      } else if (!away && timer !== null) {
+      } else if (!gone && timer !== null) {
         clearTimeout(timer)
         timer = null
       }
@@ -276,7 +291,19 @@ function Timer({
       if (timer !== null) clearTimeout(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isFocusing, rules.leaveEnabled, rules.grace])
+  }, [isFocusing, rules.leaveEnabled, rules.grace, extension.connected])
+
+  // With the extension: only leaving Chrome completely counts (other tabs are judged by site)
+  useEffect(() => {
+    if (!isFocusing || !rules.leaveEnabled || !extension.connected || !away) return
+
+    const id = setTimeout(
+      () => wakeCat(' because you left the browser'),
+      rules.grace * 1000,
+    )
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFocusing, rules.leaveEnabled, rules.grace, extension.connected, away])
 
   function toggleTimer() {
     if (isRunning) {
@@ -384,6 +411,9 @@ function Timer({
           bubble={flash?.text}
         />
         <p className="text-sm text-slate-400 min-h-5">{status}</p>
+        {extension.connected && (
+          <p className="text-xs text-slate-400">Tab guard is on.</p>
+        )}
       </div>
 
       <div className="flex justify-center gap-2 mt-6">
@@ -515,7 +545,7 @@ function Timer({
         <div className="flex justify-between text-sm">
           <span className="font-semibold">Daily goal</span>
           <span className="text-slate-400">
-            {stats.today} / {goal} min{goalReached ? ' ✓' : ''}
+            {stats.today} / {goal} min{goalReached ? ' \u2713' : ''}
           </span>
         </div>
         <div className="h-3 mt-2 rounded-full bg-slate-800 overflow-hidden">
@@ -536,8 +566,6 @@ function Timer({
       </div>
 
       <WeekChart data={stats.week} />
-
-      <StudyCalendar daily={stats.daily} goal={goal} />
 
       {stats.subjects.length > 0 && (
         <div className="mt-8 text-left">

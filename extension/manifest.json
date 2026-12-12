@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "StudyArena Tab Guard",
+  "version": "1.0.0",
+  "description": "Lets StudyArena wake your cat when you open entertainment sites during a focus session.",
+  "permissions": ["tabs", "storage"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://studyarena-pi.vercel.app/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

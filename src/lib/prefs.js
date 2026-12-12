@@ -10,6 +10,24 @@ const DEFAULT_RULES = {
   allowedTabs: ['Classrooms', 'Rooms', 'Settings'],
 }
 
+const DEFAULT_SITES = { study: [], fun: [], unlisted: 'wake' }
+const MAX_SITES = 50
+
+// Turns "https://www.YouTube.com/" into "youtube.com". Returns '' if it is not a site.
+export function cleanSite(input) {
+  const value = String(input)
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z]+:\/\//, '')
+    .replace(/^www\./, '')
+    .split('#')[0]
+    .replace(/\/+$/, '')
+
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?]\S*)?$/.test(value)
+    ? value.slice(0, 120)
+    : ''
+}
+
 function getSavedCat() {
   try {
     const saved = JSON.parse(localStorage.getItem('cat') || 'null')
@@ -50,9 +68,30 @@ function getSavedRules() {
   }
 }
 
+function getSavedSites() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('siteRules') || 'null')
+    if (!saved) return DEFAULT_SITES
+
+    const list = (value) =>
+      Array.isArray(value)
+        ? [...new Set(value.map(cleanSite).filter(Boolean))].slice(0, MAX_SITES)
+        : []
+
+    return {
+      study: list(saved.study),
+      fun: list(saved.fun),
+      unlisted: saved.unlisted === 'ignore' ? 'ignore' : 'wake',
+    }
+  } catch {
+    return DEFAULT_SITES
+  }
+}
+
 export function usePrefs() {
   const [cat, setCat] = useState(getSavedCat)
   const [rules, setRules] = useState(getSavedRules)
+  const [sites, setSites] = useState(getSavedSites)
   const [muted, setMuted] = useState(
     () => localStorage.getItem('catMuted') === '1',
   )
@@ -76,6 +115,35 @@ export function usePrefs() {
     updateRules({ allowedTabs: allowed })
   }
 
+  function updateSites(next) {
+    setSites(next)
+    localStorage.setItem('siteRules', JSON.stringify(next))
+  }
+
+  // Returns a message if the site could not be added, or '' on success
+  function addSite(kind, raw) {
+    const site = cleanSite(raw)
+    if (!site) return 'Enter a site like youtube.com or a full link.'
+    if (sites[kind].includes(site)) return 'That site is already in this list.'
+    if (sites[kind].length >= MAX_SITES) return `Lists hold up to ${MAX_SITES} sites.`
+
+    const other = kind === 'study' ? 'fun' : 'study'
+    updateSites({
+      ...sites,
+      [kind]: [...sites[kind], site],
+      [other]: sites[other].filter((item) => item !== site),
+    })
+    return ''
+  }
+
+  function removeSite(kind, site) {
+    updateSites({ ...sites, [kind]: sites[kind].filter((item) => item !== site) })
+  }
+
+  function setUnlisted(value) {
+    updateSites({ ...sites, unlisted: value === 'ignore' ? 'ignore' : 'wake' })
+  }
+
   function toggleMuted() {
     const next = !muted
     setMuted(next)
@@ -88,6 +156,10 @@ export function usePrefs() {
     rules,
     updateRules,
     toggleAllowedTab,
+    sites,
+    addSite,
+    removeSite,
+    setUnlisted,
     muted,
     toggleMuted,
   }

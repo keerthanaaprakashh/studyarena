@@ -13,16 +13,29 @@ import Badges from './components/Badges'
 import Settings, { Avatar } from './components/Settings'
 import Todos from './components/Todos'
 import Flashcards from './components/Flashcards'
+import StudyCalendar from './components/StudyCalendar'
 import CatCorner, { CatNote } from './components/CatCorner'
 import './cursor.css'
 import './restyle.css'
 
-const TABS = ['Focus', 'Cards', 'Classrooms', 'Rooms', 'Friends', 'Badges']
+const TABS = [
+  'Focus',
+  'Calendar',
+  'Cards',
+  'Classrooms',
+  'Rooms',
+  'Friends',
+  'Badges',
+]
 
 const CARD =
   'cozy-card bg-slate-900 border-2 border-slate-700 rounded-3xl px-6 pb-6'
 const MENU_ITEM =
   'block w-full text-left px-4 py-2 hover:bg-slate-800 cursor-pointer'
+
+function getGoal() {
+  return Math.max(10, Number(localStorage.getItem('dailyGoal')) || 60)
+}
 
 function getInitialTheme() {
   const saved = localStorage.getItem('theme')
@@ -189,10 +202,11 @@ function App() {
             <CatNote stats={stats} focusing={focusing} name={catName} />
             <div className={CARD}>
               <Timer
-                // Flashcards count as studying, so they never wake the cat
-                activeTab={tab === 'Cards' ? 'Focus' : tab}
+                // Planning and flashcards count as studying, so they never wake the cat
+                activeTab={tab === 'Cards' || tab === 'Calendar' ? 'Focus' : tab}
                 cat={prefs.cat}
                 rules={prefs.rules}
+                sites={prefs.sites}
                 muted={prefs.muted}
                 onFocusChange={setFocusing}
                 onStatsChange={setStats}
@@ -201,6 +215,12 @@ function App() {
           </div>
           <div className={CARD}>
             <Todos />
+          </div>
+        </div>
+
+        <div className={tab === 'Calendar' ? 'max-w-xl mx-auto' : 'hidden'}>
+          <div className={`${CARD} pt-0`}>
+            <StudyCalendar daily={stats?.daily || {}} goal={getGoal()} />
           </div>
         </div>
 

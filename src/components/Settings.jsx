@@ -50,6 +50,59 @@ export function Avatar({ user, size = 40 }) {
   )
 }
 
+function SiteList({ title, hint, kind, list, onAdd, onRemove }) {
+  const [value, setValue] = useState('')
+  const [error, setError] = useState('')
+
+  function submit(event) {
+    event.preventDefault()
+    const problem = onAdd(kind, value)
+    setError(problem)
+    if (!problem) setValue('')
+  }
+
+  return (
+    <div>
+      <p className="text-sm font-bold">{title}</p>
+      <p className="text-xs text-slate-400 mb-2">{hint}</p>
+
+      <form onSubmit={submit} className="flex gap-2">
+        <input
+          className={INPUT}
+          placeholder="youtube.com or a full link"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          maxLength={120}
+        />
+        <button type="submit" className={BUTTON}>
+          Add
+        </button>
+      </form>
+
+      {error && <p className="mt-1 text-sm text-amber-400">{error}</p>}
+
+      <ul className="flex flex-wrap gap-2 mt-2">
+        {list.map((site) => (
+          <li
+            key={site}
+            className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 text-sm"
+          >
+            <span className="break-all">{site}</span>
+            <button
+              type="button"
+              onClick={() => onRemove(kind, site)}
+              aria-label={`Remove ${site}`}
+              className="text-red-400 cursor-pointer"
+            >
+              x
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function Settings({ user, theme, setTheme, prefs, focusing, level }) {
   const {
     cat,
@@ -57,6 +110,10 @@ function Settings({ user, theme, setTheme, prefs, focusing, level }) {
     rules,
     updateRules,
     toggleAllowedTab,
+    sites,
+    addSite,
+    removeSite,
+    setUnlisted,
     muted,
     toggleMuted,
   } = prefs
@@ -259,7 +316,7 @@ function Settings({ user, theme, setTheme, prefs, focusing, level }) {
                     } ${locked ? 'opacity-40' : ''}`}
                   >
                     {option}
-                    {locked && ` · Lv ${need}`}
+                    {locked && ` (Lv ${need})`}
                   </button>
                 )
               })}
@@ -395,6 +452,65 @@ function Settings({ user, theme, setTheme, prefs, focusing, level }) {
         {focusing && (
           <p className="mt-3 text-xs text-slate-400">
             Rules can't be changed while {cat.name || 'your cat'} is asleep.
+          </p>
+        )}
+      </section>
+
+      <section>
+        <h2 className="font-bold text-lg mb-1">Browser tabs</h2>
+        <p className="text-sm text-slate-400 mb-3">
+          Needs the StudyArena Tab Guard extension in desktop Chrome. While it is
+          connected, the Timer shows "Tab guard is on", and these lists replace the
+          "leave this page" rule above.
+        </p>
+
+        <fieldset disabled={focusing} className="space-y-5">
+          <SiteList
+            title="Study sites"
+            hint="The cat keeps sleeping on these. For YouTube, add the exact video or playlist link."
+            kind="study"
+            list={sites.study}
+            onAdd={addSite}
+            onRemove={removeSite}
+          />
+
+          <SiteList
+            title="Entertainment sites"
+            hint="Opening one of these wakes the cat. They are fine during breaks."
+            kind="fun"
+            list={sites.fun}
+            onAdd={addSite}
+            onRemove={removeSite}
+          />
+
+          <div>
+            <p className="text-sm font-bold mb-1">Sites on neither list</p>
+            <div className="space-y-1 text-sm">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="unlisted"
+                  checked={sites.unlisted === 'wake'}
+                  onChange={() => setUnlisted('wake')}
+                />
+                Wake the cat (strict)
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="unlisted"
+                  checked={sites.unlisted === 'ignore'}
+                  onChange={() => setUnlisted('ignore')}
+                />
+                Ignore them
+              </label>
+            </div>
+          </div>
+        </fieldset>
+
+        {focusing && (
+          <p className="mt-3 text-xs text-slate-400">
+            Lists can't be changed while {cat.name || 'your cat'} is asleep.
           </p>
         )}
       </section>
