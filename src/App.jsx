@@ -14,6 +14,7 @@ import Settings, { Avatar } from './components/Settings'
 import Todos from './components/Todos'
 import Flashcards from './components/Flashcards'
 import StudyCalendar from './components/StudyCalendar'
+import Logo from './components/Logo'
 import CatCorner, { CatNote } from './components/CatCorner'
 import './cursor.css'
 import './restyle.css'
@@ -116,7 +117,7 @@ function App() {
         <div className="max-w-5xl mx-auto px-4 pt-4">
           <div className="flex items-center justify-between gap-3">
             <h1 className="text-xl font-bold flex items-center gap-2">
-              <img src="/logo.png" alt="" className="w-9 h-9 object-contain" />
+              <Logo className="w-9 h-9 object-contain" />
               StudyArena
             </h1>
 
@@ -220,7 +221,11 @@ function App() {
 
         <div className={tab === 'Calendar' ? 'max-w-xl mx-auto' : 'hidden'}>
           <div className={`${CARD} pt-0`}>
-            <StudyCalendar daily={stats?.daily || {}} goal={getGoal()} />
+            <StudyCalendar
+              daily={stats?.daily || {}}
+              dailySubjects={stats?.dailySubjects || {}}
+              goal={getGoal()}
+            />
           </div>
         </div>
 

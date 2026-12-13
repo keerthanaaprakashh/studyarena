@@ -2,6 +2,7 @@ export function calculateStats(rows) {
   const minutesByDay = {}
   const minutesBySubject = {}
   const daily = {}
+  const dailySubjects = {}
   const dayStarts = new Set()
   let longestSession = 0
   let earlyBird = false
@@ -11,9 +12,12 @@ export function calculateStats(rows) {
     const completed = new Date(row.completed_at)
     const day = completed.toDateString()
     const key = `${completed.getFullYear()}-${String(completed.getMonth() + 1).padStart(2, '0')}-${String(completed.getDate()).padStart(2, '0')}`
+    const subject = row.subject || 'General'
 
     minutesByDay[day] = (minutesByDay[day] || 0) + row.minutes
     daily[key] = (daily[key] || 0) + row.minutes
+    dailySubjects[key] = dailySubjects[key] || {}
+    dailySubjects[key][subject] = (dailySubjects[key][subject] || 0) + row.minutes
     dayStarts.add(
       new Date(
         completed.getFullYear(),
@@ -22,7 +26,6 @@ export function calculateStats(rows) {
       ).getTime(),
     )
 
-    const subject = row.subject || 'General'
     minutesBySubject[subject] = (minutesBySubject[subject] || 0) + row.minutes
 
     longestSession = Math.max(longestSession, row.minutes)
@@ -86,6 +89,7 @@ export function calculateStats(rows) {
     nightOwl,
     week,
     daily,
+    dailySubjects,
     subjects,
     today: minutesByDay[new Date().toDateString()] || 0,
   }

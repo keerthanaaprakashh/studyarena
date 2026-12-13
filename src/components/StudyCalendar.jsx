@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import {
+  assignCodes,
+  cleanCode,
+  loadCodes,
+  saveCodes,
+} from '../lib/subjectCodes'
 
 const DAY_LABELS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 const INPUT =
@@ -36,13 +42,15 @@ function shade(minutes, goal) {
   return 'bg-violet-600/30'
 }
 
-function StudyCalendar({ daily, goal }) {
+function StudyCalendar({ daily, dailySubjects = {}, goal }) {
   const [offset, setOffset] = useState(0)
   const [selected, setSelected] = useState(() => dateKey(new Date()))
   const [todos, setTodos] = useState([])
   const [exams, setExams] = useState([])
   const [task, setTask] = useState('')
   const [exam, setExam] = useState({ subject: '', time: '' })
+  const [saved, setSaved] = useState(loadCodes)
+  const [codeNote, setCodeNote] = useState('')
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
 
@@ -82,6 +90,44 @@ function StudyCalendar({ daily, goal }) {
     }
   }, [refresh])
 
+  // Every subject you have studied or have an exam for
+  const subjects = [
+    ...new Set([
+      ...Object.values(dailySubjects).flatMap((day) => Object.keys(day)),
+      ...exams.map((item) => item.subject),
+    ]),
+  ].sort((a, b) => a.localeCompare(b))
+  const subjectKey = subjects.join('\n')
+  const codes = assignCodes(subjects, saved)
+
+  // Remember each subject's code so it never changes by surprise
+  useEffect(() => {
+    const names = subjectKey ? subjectKey.split('\n') : []
+    const current = assignCodes(names, saved)
+
+    if (names.some((name) => saved[name] !== current[name])) {
+      const next = { ...saved, ...current }
+      setSaved(next)
+      saveCodes(next)
+    }
+  }, [subjectKey, saved])
+
+  function changeCode(subject, input) {
+    const code = cleanCode(input)
+    if (!code) return
+
+    const other = subjects.find((name) => name !== subject && codes[name] === code)
+    if (other) {
+      setCodeNote(`${code} is already used by ${other}.`)
+      return
+    }
+
+    const next = { ...saved, ...codes, [subject]: code }
+    setSaved(next)
+    saveCodes(next)
+    setCodeNote('')
+  }
+
   async function run(query) {
     setError('')
     const { error } = await query
@@ -95,10 +141,10 @@ function StudyCalendar({ daily, goal }) {
     const title = task.trim()
     if (!title) return
 
-    const saved = await run(
+    const result = await run(
       supabase.from('todos').insert({ title, due_date: selected }),
     )
-    if (saved) setTask('')
+    if (result) setTask('')
   }
 
   async function addExam(event) {
@@ -106,14 +152,14 @@ function StudyCalendar({ daily, goal }) {
     const subject = exam.subject.trim()
     if (!subject) return
 
-    const saved = await run(
+    const result = await run(
       supabase.from('exams').insert({
         subject,
         exam_date: selected,
         exam_time: exam.time || null,
       }),
     )
-    if (saved) setExam({ subject: '', time: '' })
+    if (result) setExam({ subject: '', time: '' })
   }
 
   const today = new Date()
@@ -131,21 +177,39 @@ function StudyCalendar({ daily, goal }) {
   for (let day = 1; day <= daysInMonth; day++) {
     const key = dateKey(new Date(first.getFullYear(), first.getMonth(), day))
     const minutes = daily[key] || 0
+    const studied = Object.entries(dailySubjects[key] || {}).sort(
+      (a, b) => b[1] - a[1],
+    )
 
     monthMinutes += minutes
     if (minutes) studyDays += 1
+
+    // Exam codes first (shown in red), then what you studied that day
+    const tags = []
+    for (const item of exams) {
+      if (item.exam_date === key) tags.push({ code: codes[item.subject], exam: true })
+    }
+    for (const [subject] of studied) tags.push({ code: codes[subject], exam: false })
+    const unique = tags.filter(
+      (tag, index) => tags.findIndex((other) => other.code === tag.code) === index,
+    )
 
     cells.push({
       day,
       key,
       minutes,
-      hasExam: exams.some((item) => item.exam_date === key),
+      tags: unique,
+      names: studied.map(([subject, mins]) => `${subject} ${mins} min`).join(', '),
+      hasExam: tags.some((tag) => tag.exam),
       hasTask: todos.some((item) => item.due_date === key && !item.done),
     })
   }
 
   const dayExams = exams.filter((item) => item.exam_date === selected)
   const dayTodos = todos.filter((item) => item.due_date === selected)
+  const dayStudied = Object.entries(dailySubjects[selected] || {}).sort(
+    (a, b) => b[1] - a[1],
+  )
   const upcoming = exams.filter((item) => item.exam_date >= todayKey).slice(0, 5)
 
   return (
@@ -183,8 +247,8 @@ function StudyCalendar({ daily, goal }) {
             <button
               key={cell.key}
               onClick={() => setSelected(cell.key)}
-              title={`${cell.minutes} min`}
-              className={`aspect-square rounded-md flex flex-col items-center justify-center cursor-pointer ${shade(
+              title={cell.names ? `${cell.minutes} min: ${cell.names}` : `${cell.minutes} min`}
+              className={`relative aspect-square rounded-md flex flex-col items-center justify-center gap-0.5 cursor-pointer ${shade(
                 cell.minutes,
                 goal,
               )} ${cell.hasExam ? 'border-2 border-red-400' : ''} ${
@@ -192,7 +256,7 @@ function StudyCalendar({ daily, goal }) {
               }`}
             >
               <span
-                className={`${
+                className={`leading-none ${
                   cell.hasExam
                     ? 'text-red-400 font-bold'
                     : cell.minutes
@@ -202,7 +266,22 @@ function StudyCalendar({ daily, goal }) {
               >
                 {cell.day}
               </span>
-              {cell.hasTask && <i className="w-1.5 h-1.5 rounded-full bg-green-400" />}
+              {cell.tags.length > 0 && (
+                <span className="text-[10px] leading-none font-bold tracking-tight">
+                  {cell.tags.slice(0, 3).map((tag) => (
+                    <span
+                      key={tag.code}
+                      className={tag.exam ? 'text-red-400' : 'text-white'}
+                    >
+                      {tag.code}
+                    </span>
+                  ))}
+                  {cell.tags.length > 3 && <span className="text-white">+</span>}
+                </span>
+              )}
+              {cell.hasTask && (
+                <i className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-green-400" />
+              )}
             </button>
           ) : (
             <span key={`blank-${index}`} />
@@ -220,14 +299,48 @@ function StudyCalendar({ daily, goal }) {
         </span>
       </div>
 
+      {subjects.length > 0 && (
+        <div className="mt-4">
+          <h3 className="font-semibold mb-2 text-sm">Subject codes</h3>
+          <ul className="flex flex-wrap gap-2">
+            {subjects.map((subject) => (
+              <li
+                key={subject}
+                className="flex items-center gap-2 rounded-full bg-slate-800 pl-1 pr-3 py-1 text-sm"
+              >
+                <input
+                  value={codes[subject]}
+                  onChange={(e) => changeCode(subject, e.target.value)}
+                  maxLength={2}
+                  aria-label={`Code for ${subject}`}
+                  className="w-7 h-7 rounded-full bg-violet-600 text-center font-bold outline-none focus:ring-2 focus:ring-violet-500"
+                />
+                <span className="break-words">{subject}</span>
+              </li>
+            ))}
+          </ul>
+          {codeNote && <p className="mt-1 text-sm text-amber-400">{codeNote}</p>}
+        </div>
+      )}
+
       <div className="mt-4 rounded-2xl border-2 border-slate-700 p-3">
         <p className="font-bold">{formatDate(selected)}</p>
 
-        {dayExams.length === 0 && dayTodos.length === 0 && (
-          <p className="text-sm text-slate-400">Nothing planned.</p>
-        )}
+        {dayExams.length === 0 &&
+          dayTodos.length === 0 &&
+          dayStudied.length === 0 && (
+            <p className="text-sm text-slate-400">Nothing planned.</p>
+          )}
 
         <ul className="mt-2 space-y-1 text-sm">
+          {dayStudied.map(([subject, mins]) => (
+            <li key={`studied-${subject}`} className="flex justify-between gap-3">
+              <span className="min-w-0 break-words">
+                <b>{codes[subject]}</b> {subject}
+              </span>
+              <span className="text-slate-400">{mins} min</span>
+            </li>
+          ))}
           {dayExams.map((item) => (
             <li key={`exam-${item.id}`} className="flex justify-between gap-3">
               <span className="min-w-0 break-words text-red-400 font-bold">
@@ -287,6 +400,7 @@ function StudyCalendar({ daily, goal }) {
 
         <form onSubmit={addExam} className="flex flex-wrap gap-2 mt-2 text-sm">
           <input
+            list="exam-subjects"
             placeholder="Exam subject..."
             value={exam.subject}
             onChange={(e) => setExam({ ...exam, subject: e.target.value })}
@@ -294,6 +408,11 @@ function StudyCalendar({ daily, goal }) {
             required
             className={`${INPUT} flex-1`}
           />
+          <datalist id="exam-subjects">
+            {subjects.map((subject) => (
+              <option key={subject} value={subject} />
+            ))}
+          </datalist>
           <input
             type="time"
             value={exam.time}
@@ -316,7 +435,7 @@ function StudyCalendar({ daily, goal }) {
             {upcoming.map((item) => (
               <li key={item.id} className="flex justify-between gap-3">
                 <span className="min-w-0 break-words text-red-400 font-bold">
-                  {item.subject}
+                  {codes[item.subject]} {item.subject}
                 </span>
                 <span className="text-slate-400 text-right">
                   {formatDate(item.exam_date)}

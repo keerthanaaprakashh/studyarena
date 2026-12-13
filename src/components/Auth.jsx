@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
+import Logo from './Logo'
 
 function Auth() {
   const [mode, setMode] = useState('login')
@@ -58,7 +59,7 @@ function Auth() {
   return (
     <div className="w-full max-w-md bg-slate-900 rounded-3xl p-8 shadow-xl">
       <h1 className="text-3xl font-bold flex items-center justify-center gap-3">
-        <img src="/logo.png" alt="" className="w-12 h-12 object-contain" />
+        <Logo className="w-12 h-12 object-contain" />
         StudyArena
       </h1>
       <p className="text-slate-400 mt-1 text-center">
