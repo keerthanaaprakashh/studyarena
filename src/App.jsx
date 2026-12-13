@@ -13,6 +13,7 @@ import Badges from './components/Badges'
 import Settings, { Avatar } from './components/Settings'
 import Todos from './components/Todos'
 import Flashcards from './components/Flashcards'
+import Syllabus from './components/Syllabus'
 import StudyCalendar from './components/StudyCalendar'
 import Logo from './components/Logo'
 import CatCorner, { CatNote } from './components/CatCorner'
@@ -22,6 +23,7 @@ import './restyle.css'
 const TABS = [
   'Focus',
   'Calendar',
+  'Syllabus',
   'Cards',
   'Classrooms',
   'Rooms',
@@ -203,8 +205,10 @@ function App() {
             <CatNote stats={stats} focusing={focusing} name={catName} />
             <div className={CARD}>
               <Timer
-                // Planning and flashcards count as studying, so they never wake the cat
-                activeTab={tab === 'Cards' || tab === 'Calendar' ? 'Focus' : tab}
+                // Planning, syllabus and flashcards count as studying, so they never wake the cat
+                activeTab={
+                  ['Cards', 'Calendar', 'Syllabus'].includes(tab) ? 'Focus' : tab
+                }
                 cat={prefs.cat}
                 rules={prefs.rules}
                 sites={prefs.sites}
@@ -226,6 +230,12 @@ function App() {
               dailySubjects={stats?.dailySubjects || {}}
               goal={getGoal()}
             />
+          </div>
+        </div>
+
+        <div className={tab === 'Syllabus' ? 'max-w-xl mx-auto' : 'hidden'}>
+          <div className={`${CARD} pt-0`}>
+            <Syllabus subjects={stats?.subjects || []} />
           </div>
         </div>
 
